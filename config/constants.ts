@@ -47,8 +47,9 @@ export const TUTORING_MANAGEMENT_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_11;
 export const TUTORING_MANAGEMENT_LAMBDA_ENTRY = '../MathPracs-TutoringManagement-API';
 export const TUTORING_MANAGEMENT_LAMBDA_INDEX = 'src/main.py';
 export const TUTORING_MANAGEMENT_LAMBDA_HANDLER = 'lambda_handler';
-export const TUTORING_MANAGEMENT_LAMBDA_TIMEOUT = cdk.Duration.minutes(5);
+export const TUTORING_MANAGEMENT_LAMBDA_TIMEOUT = cdk.Duration.minutes(10);
 export const TUTORING_MANAGEMENT_LAMBDA_MEMORY_SIZE = 1024;
+export const TUTORING_MANAGEMENT_LAMBDA_EPHEMERAL_STORAGE_SIZE = cdk.Size.gibibytes(2);
 
 // Environment Variables
 export const TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_AWS_REGION = 'TUTORING_AWS_REGION';
