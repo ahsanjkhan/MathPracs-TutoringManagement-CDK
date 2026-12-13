@@ -394,7 +394,7 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
     const alarmConfig: { metricName: string; reasons: string[]; namePrefix: string }[] = [
       { metricName: 'Sync', reasons: ['SyncFailed', 'StudentDocMissing'], namePrefix: 'sync' },
       { metricName: 'Onboarding', reasons: ['DiscordChannelCreateFailed', 'DiscordMessageFailed', 'StudentDocCreateFailed', 'MeetSpaceCreateFailed', 'DropboxSetupFailed', 'GoogleDocFailed'], namePrefix: 'onboarding' },
-      { metricName: 'SessionFeedback', reasons: ['RequestSendFailed', 'SummaryFailed', 'PostFailed'], namePrefix: 'session-feedback' },
+      { metricName: 'SessionFeedback', reasons: ['RequestSendFailed', 'SummaryFailed', 'PostFailed', 'CompletionUpdateFailed'], namePrefix: 'session-feedback' },
       { metricName: 'DropboxWebhook', reasons: ['SignatureCheckFailed', 'ProcessChangesFailed', 'HomeworkNotifyFailed'], namePrefix: 'dropbox-webhook' },
       { metricName: 'DropboxArchive', reasons: ['MonthFailed', 'DropboxDeleteFailed', 'RunFailed'], namePrefix: 'dropbox-archive' },
       { metricName: 'DiscordCommands', reasons: ['BotNotConfigured', 'DeferredTaskInvokeFailed', 'DeferredTaskFailed', 'FollowupSendFailed', 'ProfitReportFailed', 'ArchivedFilesLookupFailed'], namePrefix: 'discord-commands' },
