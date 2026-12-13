@@ -38,7 +38,14 @@ Raising a Pull Request for commits on a feature branch, getting it approved, and
      --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
    ```
 
-3. **Deploy the pipeline stack** (with pipeline/prod account creds exported):
+3. **Connect GitHub to the pipeline account** (with pipeline/prod account creds exported). Done once per pipeline account and shared by every MathPracs pipeline, so skip it if `/mathpracs/github-connection-arn` already exists:
+   - AWS Console → **Developer Tools → Settings → Connections → Create connection** → GitHub, name it `MathPracs-GitHub-Connection`, and install the AWS Connector for GitHub app with access to the MathPracs repos. Wait until its status is **Available**.
+   - Store its ARN where the pipeline stacks read it:
+     ```bash
+     aws ssm put-parameter --name /mathpracs/github-connection-arn --type String --value <CONNECTION_ARN>
+     ```
+
+4. **Deploy the pipeline stack** (with pipeline/prod account creds exported):
    ```bash
    npm install
    CDK_DOCKER=finch npx cdk deploy MathPracsTutoringManagementPipelineStack
