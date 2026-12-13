@@ -116,3 +116,20 @@ export const DROPBOX_ARCHIVE_BUCKET_ID = 'DropboxArchiveBucket';
 
 // Environment Variables
 export const TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_DROPBOX_ARCHIVE_BUCKET = 'TUTORING_DROPBOX_ARCHIVE_BUCKET';
+// Alarm Notifier Lambda
+export const ALARM_NOTIFIER_LAMBDA_NAME = 'mathpracs-tutoring-management-alarm-notifier';
+export const ALARM_NOTIFIER_LAMBDA_ID = 'AlarmNotifierFunction';
+export const ALARM_NOTIFIER_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_11;
+export const ALARM_NOTIFIER_LAMBDA_ENTRY = '../MathPracs-TutoringManagement-API/alarm_notifier';
+export const ALARM_NOTIFIER_LAMBDA_INDEX = 'handler/lambda_function.py';
+export const ALARM_NOTIFIER_LAMBDA_HANDLER = 'lambda_handler';
+export const ALARM_NOTIFIER_LAMBDA_TIMEOUT = cdk.Duration.seconds(30);
+export const ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE = 128;
+export const ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN = 'DISCORD_SECRETS_ARN';
+
+// SNS Topic
+export const ALARM_SNS_TOPIC_NAME = 'mathpracs-tutoring-management-alarms';
+export const ALARM_SNS_TOPIC_ID = 'TutoringManagementAlarmTopic';
+
+// CloudWatch Alarms
+export const METRICS_NAMESPACE = 'MathPracs/TutoringManagement';
