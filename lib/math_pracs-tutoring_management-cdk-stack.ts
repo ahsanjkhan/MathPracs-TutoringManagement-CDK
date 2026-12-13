@@ -8,6 +8,11 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as sns_subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cloudwatch_actions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Construct } from 'constructs';
 import {
   SESSIONS_TABLE_NAME,
@@ -88,7 +93,19 @@ import {
   TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_DROPBOX_ARCHIVE_BUCKET,
   TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_PARENT_DRIVE_FOLDER_ID_SSM,
   TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_TUTORS_METADATA_TABLE,
-  TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE
+  TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE,
+  ALARM_NOTIFIER_LAMBDA_NAME,
+  ALARM_NOTIFIER_LAMBDA_ID,
+  ALARM_NOTIFIER_LAMBDA_RUNTIME,
+  ALARM_NOTIFIER_LAMBDA_ENTRY,
+  ALARM_NOTIFIER_LAMBDA_INDEX,
+  ALARM_NOTIFIER_LAMBDA_HANDLER,
+  ALARM_NOTIFIER_LAMBDA_TIMEOUT,
+  ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE,
+  ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN,
+  ALARM_SNS_TOPIC_NAME,
+  ALARM_SNS_TOPIC_ID,
+  METRICS_NAMESPACE
 } from "../config/constants";
 
 export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
@@ -247,7 +264,7 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       ephemeralStorageSize: TUTORING_MANAGEMENT_LAMBDA_EPHEMERAL_STORAGE_SIZE,
       bundling: {
       assetExcludes: ['.venv', '__pycache__', '.git', '.idea', 'tests',
-  'discord_bot', '*.pyc', '*.pkg', 'node_modules', '*.md', 'scripts'],
+  'discord_bot', '*.pyc', '*.pkg', 'node_modules', '*.md', 'scripts', 'alarm_notifier'],
     },
     });
     tutoringManagementLambda.addEnvironment(TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_AWS_REGION, this.region);
@@ -288,6 +305,13 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
     tutoringManagementLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['lambda:InvokeFunction'],
       resources: [`arn:aws:lambda:${this.region}:${this.account}:function:${TUTORING_MANAGEMENT_LAMBDA_NAME}`],
+    }));
+    tutoringManagementLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
     }));
 
     // API Gateway
@@ -337,6 +361,124 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
         }
       })
     }));
+
+    // SNS Topic for alarms
+    const alarmTopic = new sns.Topic(this, ALARM_SNS_TOPIC_ID, {
+      topicName: ALARM_SNS_TOPIC_NAME,
+    });
+
+    // Alarm Notifier Lambda
+    const alarmNotifierLambda = new python.PythonFunction(this, ALARM_NOTIFIER_LAMBDA_ID, {
+      functionName: ALARM_NOTIFIER_LAMBDA_NAME,
+      runtime: ALARM_NOTIFIER_LAMBDA_RUNTIME,
+      entry: ALARM_NOTIFIER_LAMBDA_ENTRY,
+      index: ALARM_NOTIFIER_LAMBDA_INDEX,
+      handler: ALARM_NOTIFIER_LAMBDA_HANDLER,
+      timeout: ALARM_NOTIFIER_LAMBDA_TIMEOUT,
+      memorySize: ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE,
+    });
+
+    alarmNotifierLambda.addEnvironment(ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN, discordCredentialsSecret.secretArn);
+    discordCredentialsSecret.grantRead(alarmNotifierLambda);
+
+    const alarmNotifierDlq = new sqs.Queue(this, 'AlarmNotifierDLQ', {
+      queueName: 'mathpracs-tutoring-management-alarm-notifier-dlq',
+      retentionPeriod: cdk.Duration.days(14),
+    });
+
+    alarmTopic.addSubscription(new sns_subscriptions.LambdaSubscription(alarmNotifierLambda, {
+      deadLetterQueue: alarmNotifierDlq,
+    }));
+
+    // CloudWatch Alarms — per-dimension alarms (with SNS action)
+    const alarmConfig: { metricName: string; reasons: string[]; namePrefix: string }[] = [
+      { metricName: 'Sync', reasons: ['SyncFailed', 'StudentDocMissing'], namePrefix: 'sync' },
+      { metricName: 'Onboarding', reasons: ['DiscordChannelCreateFailed', 'DiscordMessageFailed', 'StudentDocCreateFailed', 'MeetSpaceCreateFailed', 'DropboxSetupFailed', 'GoogleDocFailed'], namePrefix: 'onboarding' },
+      { metricName: 'SessionFeedback', reasons: ['RequestSendFailed', 'SummaryFailed', 'PostFailed'], namePrefix: 'session-feedback' },
+      { metricName: 'DropboxWebhook', reasons: ['SignatureCheckFailed', 'ProcessChangesFailed', 'HomeworkNotifyFailed'], namePrefix: 'dropbox-webhook' },
+      { metricName: 'DropboxArchive', reasons: ['MonthFailed', 'DropboxDeleteFailed', 'RunFailed'], namePrefix: 'dropbox-archive' },
+      { metricName: 'DiscordCommands', reasons: ['BotNotConfigured', 'DeferredTaskInvokeFailed', 'DeferredTaskFailed', 'FollowupSendFailed', 'ProfitReportFailed', 'ArchivedFilesLookupFailed'], namePrefix: 'discord-commands' },
+    ];
+
+    for (const config of alarmConfig) {
+      for (const reason of config.reasons) {
+        const alarm = new cloudwatch.Alarm(this, `${config.metricName}-${reason}-Alarm`, {
+          alarmName: `mathpracs-tutoring-management-${config.namePrefix}-${reason}`,
+          alarmDescription: `Tutoring Management: ${config.metricName} - ${reason}`,
+          metric: new cloudwatch.Metric({
+            namespace: METRICS_NAMESPACE,
+            metricName: config.metricName,
+            dimensionsMap: { Reason: reason },
+            statistic: 'Sum',
+            period: cdk.Duration.minutes(1),
+          }),
+          threshold: 1,
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        });
+        alarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+      }
+    }
+
+    // CloudWatch Alarms — repeated failures within 15 minutes (with SNS action)
+    const burstAlarmConfig: { metricName: string; reason: string; threshold: number; namePrefix: string }[] = [
+      { metricName: 'DiscordCommands', reason: 'InvalidSignature', threshold: 5, namePrefix: 'discord-commands' },
+      { metricName: 'DropboxWebhook', reason: 'InvalidSignature', threshold: 5, namePrefix: 'dropbox-webhook' },
+      { metricName: 'Sync', reason: 'DocAttachFailed', threshold: 3, namePrefix: 'sync' },
+    ];
+
+    for (const config of burstAlarmConfig) {
+      const alarm = new cloudwatch.Alarm(this, `${config.metricName}-${config.reason}-Alarm`, {
+        alarmName: `mathpracs-tutoring-management-${config.namePrefix}-${config.reason}`,
+        alarmDescription: `Tutoring Management: ${config.metricName} - ${config.reason} (${config.threshold}+ in 15 minutes)`,
+        metric: new cloudwatch.Metric({
+          namespace: METRICS_NAMESPACE,
+          metricName: config.metricName,
+          dimensionsMap: { Reason: config.reason },
+          statistic: 'Sum',
+          period: cdk.Duration.minutes(15),
+        }),
+        threshold: config.threshold,
+        evaluationPeriods: 1,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      });
+      alarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+    }
+
+    // CloudWatch Alarm — sync heartbeat (with SNS action)
+    const syncHeartbeatAlarm = new cloudwatch.Alarm(this, 'Sync-Completed-Heartbeat-Alarm', {
+      alarmName: 'mathpracs-tutoring-management-sync-heartbeat',
+      alarmDescription: 'Tutoring Management: no successful sync in 15 minutes',
+      metric: new cloudwatch.Metric({
+        namespace: METRICS_NAMESPACE,
+        metricName: 'Sync',
+        dimensionsMap: { Reason: 'Completed' },
+        statistic: 'Sum',
+        period: cdk.Duration.minutes(15),
+      }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+    });
+    syncHeartbeatAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
+    // CloudWatch Alarm — Lambda errors (with SNS action)
+    const lambdaErrorsAlarm = new cloudwatch.Alarm(this, 'TutoringManagementLambdaErrors-Alarm', {
+      alarmName: 'mathpracs-tutoring-management-lambda-errors',
+      alarmDescription: 'Tutoring Management: Lambda Errors',
+      metric: tutoringManagementLambda.metricErrors({
+        statistic: 'Sum',
+        period: cdk.Duration.minutes(1),
+      }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    lambdaErrorsAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
 
     // Outputs
     new cdk.CfnOutput(this, CFN_OUTPUT_SESSIONS_TABLE_ID, {
