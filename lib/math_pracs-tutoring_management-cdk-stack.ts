@@ -5,6 +5,7 @@ import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { Construct } from 'constructs';
@@ -284,6 +285,10 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
     parentDriveFolderIdParam.grantRead(tutoringManagementLambda);
     dropboxParentFolderParam.grantRead(tutoringManagementLambda);
     dropboxArchiveBucket.grantReadWrite(tutoringManagementLambda);
+    tutoringManagementLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['lambda:InvokeFunction'],
+      resources: [`arn:aws:lambda:${this.region}:${this.account}:function:${TUTORING_MANAGEMENT_LAMBDA_NAME}`],
+    }));
 
     // API Gateway
     const api = new apigateway.RestApi(this, TUTORING_MANAGEMENT_API_ID, {
