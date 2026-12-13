@@ -53,7 +53,7 @@ Run these in each account (Beta and Prod) with that account's credentials export
 ```bash
 # Google credentials
 aws secretsmanager update-secret --secret-id tutoring-api/google-credentials-cdk \
-  --secret-string '{"client_id":"...","client_secret":"...","refresh_token":"...","oauth_web_client_id":"...","oauth_web_client_secret":"...","allowed_emails":["email1","email2"]}'
+  --secret-string '{"client_id":"...","client_secret":"...","refresh_token":"..."}'
 
 # Dropbox credentials
 aws secretsmanager update-secret --secret-id tutoring-api/dropbox-credentials-cdk \
@@ -86,9 +86,7 @@ These steps are done outside of CDK/code and must be performed manually for each
     - Create a project at https://console.cloud.google.com
     - Enable: Calendar API, Drive API, Docs API, Meet API
     - OAuth consent screen: set publishing status to **In production** (refresh tokens from Testing mode expire after 7 days)
-    - Create two OAuth 2.0 Client IDs:
-        - **Desktop app**: used by the API to call Google → `client_id`, `client_secret`
-        - **Web application**: used for sign-in to the API docs → `oauth_web_client_id`, `oauth_web_client_secret`; add `<API Gateway URL>/docs/oauth2-redirect` as an authorized redirect URI
+    - Create an OAuth 2.0 Client ID of type **Desktop app** → `client_id`, `client_secret`
     - Get the refresh token (from MathPracs-TutoringManagement-API, after `pip install -r requirements-local.txt`):
       ```
       python -m scripts.get_google_refresh_token
