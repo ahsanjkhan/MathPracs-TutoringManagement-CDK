@@ -48,7 +48,7 @@ After this, all future changes are deployed automatically via the pipeline.
 
 #### Post-Deploy: Populate Secrets
 
-Run `python3 src/scripts/update_secrets_and_params_beta.py` (from MathPracs-TutoringManagement-API) with the target account creds exported. Or manually:
+Run these in each account (Beta and Prod) with that account's credentials exported. The Discord IDs come from the channels and categories created in **Out-of-Code Setup → Discord Bot** below:
 
 ```bash
 # Google credentials
@@ -61,7 +61,7 @@ aws secretsmanager update-secret --secret-id tutoring-api/dropbox-credentials-cd
 
 # Discord credentials
 aws secretsmanager update-secret --secret-id tutoring-api/discord-credentials-cdk \
-  --secret-string '{"bot_token":"...","application_id":"...","public_key":"...","guild_id":"...","bot_id":"...","session_feedback_channel_id":"...","muaz_student_payment_channel_id":"...","ahsan_student_payment_channel_id":"...","tutor_payment_channel_id":"...","Tutors-Chats_category_id":"...","Dropbox-Notifs_category_id":"...","Session-Feedbacks_category_id":"...","Session-Reminders_category_id":"..."}'
+  --secret-string '{"bot_token":"...","application_id":"...","public_key":"...","guild_id":"...","bot_id":"...","session_feedback_channel_id":"...","muaz_student_payment_channel_id":"...","ahsan_student_payment_channel_id":"...","tutor_payment_channel_id":"...","payment_reminders_channel_id":"...","session_reminders_channel_id":"...","backend_api_channel_id":"...","Tutors-Chats_category_id":"...","Dropbox-Notifs_category_id":"...","Session-Feedbacks_category_id":"...","Session-Reminders_category_id":"...","Payment-Summaries_category_id":"..."}'
 
 # Groq credentials
 aws secretsmanager update-secret --secret-id tutoring-api/groq-credentials-cdk \
@@ -85,13 +85,20 @@ These steps are done outside of CDK/code and must be performed manually for each
 1. **Google Cloud Project**
     - Create a project at https://console.cloud.google.com
     - Enable: Calendar API, Drive API, Docs API, Meet API
-    - Create an OAuth 2.0 Client ID (Web application type)
-    - Run `python3 src/scripts/setup_beta_auth.py` (from MathPracs-TutoringManagement-API) to get a refresh token
+    - OAuth consent screen: set publishing status to **In production** (refresh tokens from Testing mode expire after 7 days)
+    - Create two OAuth 2.0 Client IDs:
+        - **Desktop app**: used by the API to call Google → `client_id`, `client_secret`
+        - **Web application**: used for sign-in to the API docs → `oauth_web_client_id`, `oauth_web_client_secret`; add `<API Gateway URL>/docs/oauth2-redirect` as an authorized redirect URI
+    - Get the refresh token (from MathPracs-TutoringManagement-API, after `pip install -r requirements-local.txt`):
+      ```
+      python -m scripts.get_google_refresh_token
+      ```
+      Enter the Desktop client ID and secret, then sign in in the browser with the Google account whose calendars the API syncs. It requests these scopes: `calendar`, `calendar.events`, `documents`, `drive.file`, `meetings.space.created`. The printed value is `refresh_token`.
     - Create a Google Drive folder for student docs (folder ID goes in SSM)
 
 2. **Dropbox App**
     - Create app at https://www.dropbox.com/developers/apps (Scoped access, Full Dropbox)
-    - Enable permissions: `files.metadata.read`, `files.metadata.write`, `files.content.read`, `files.content.write`, `sharing.read`, `sharing.write`, `file_requests.read`, `file_requests.write`
+    - Enable permissions: `account_info.read`, `files.metadata.read`, `files.metadata.write`, `files.content.read`, `files.content.write`, `sharing.read`, `sharing.write`, `file_requests.read`, `file_requests.write`
     - Get refresh token:
       ```
       # 1. Visit (replace APP_KEY):
@@ -111,16 +118,20 @@ These steps are done outside of CDK/code and must be performed manually for each
     - Invite bot to server: `https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot%20applications.commands&permissions=8`
     - Set Interactions Endpoint URL: `https://<API_GATEWAY_URL>/prod/discord/interactions`
     - Grant bot's role Administrator permission in Server Settings → Roles
-    - Create these private channels and save their IDs:
-        - `session-feedbacks` (under Follow-Ups category)
-        - `ahsan-payment-students` (under Payment Reminders category)
-        - `muaz-payment-students` (under Payment Reminders category)
-        - `payment-tutors` (under Payment Reminders category)
-    - Create these categories and save their IDs:
-        - Tutors-Chats
-        - Dropbox Notifs
-        - Session-Feedbacks
-        - Session Reminders
+    - Create these private channels and save their IDs in the Discord secret:
+        - `session-feedbacks` (under Follow-Ups category) → `session_feedback_channel_id`
+        - `ahsan-payment-students` (under Payment Reminders category) → `ahsan_student_payment_channel_id`
+        - `muaz-payment-students` (under Payment Reminders category) → `muaz_student_payment_channel_id`
+        - `payment-tutors` (under Payment Reminders category) → `tutor_payment_channel_id`
+        - `payment-reminders` (under Dev Discussions category) → `payment_reminders_channel_id`
+        - `session-reminders` (under Dev Discussions category) → `session_reminders_channel_id`
+        - `backend-api` (under Dev Discussions category) → `backend_api_channel_id`
+    - Create these categories and save their IDs in the Discord secret:
+        - Tutors-Chats → `Tutors-Chats_category_id`
+        - Dropbox Notifs → `Dropbox-Notifs_category_id`
+        - Session-Feedbacks → `Session-Feedbacks_category_id`
+        - Session Reminders → `Session-Reminders_category_id`
+        - Payment_Summary → `Payment-Summaries_category_id`
     - Ensure Admin role has Administrator permission toggled ON
     - Register slash commands (from MathPracs-TutoringManagement-API): `python3 -m scripts.register_discord_commands`. Re-run it in each account after any slash command is added or changed; it creates or updates commands one by one and never deletes existing ones.
 
