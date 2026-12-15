@@ -4,6 +4,7 @@ import * as cdk from "aws-cdk-lib";
 // DynamoDB Tables
 export const SESSIONS_TABLE_NAME = 'Sessions';
 export const SESSIONS_TABLE_ID = 'SessionsTable';
+export const SESSIONS_TABLE_SUMMARY_UTC_START_INDEX_NAME = 'summary-utcStart-index';
 
 export const CALENDAR_SYNC_TABLE_NAME = 'CalendarListState';
 export const CALENDAR_SYNC_TABLE_ID = 'CalendarSyncTable';

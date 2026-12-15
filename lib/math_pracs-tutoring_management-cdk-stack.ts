@@ -17,6 +17,7 @@ import { Construct } from 'constructs';
 import {
   SESSIONS_TABLE_NAME,
   SESSIONS_TABLE_ID,
+  SESSIONS_TABLE_SUMMARY_UTC_START_INDEX_NAME,
   CALENDAR_SYNC_TABLE_NAME,
   CALENDAR_SYNC_TABLE_ID,
   GOOGLE_CREDENTIALS_SECRET_NAME,
@@ -121,6 +122,12 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       sortKey: { name: 'sessionId', type: dynamodb.AttributeType.STRING },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       removalPolicy: cdk.RemovalPolicy.RETAIN_ON_UPDATE_OR_DELETE,
+    });
+
+    sessionsTable.addGlobalSecondaryIndex({
+      indexName: SESSIONS_TABLE_SUMMARY_UTC_START_INDEX_NAME,
+      partitionKey: { name: 'summary', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'utcStart', type: dynamodb.AttributeType.STRING },
     });
 
     const calendarSyncTable = new dynamodb.Table(this, CALENDAR_SYNC_TABLE_ID, {
@@ -392,7 +399,7 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
 
     // CloudWatch Alarms — per-dimension alarms (with SNS action)
     const alarmConfig: { metricName: string; reasons: string[]; namePrefix: string }[] = [
-      { metricName: 'Sync', reasons: ['SyncFailed', 'StudentDocMissing'], namePrefix: 'sync' },
+      { metricName: 'Sync', reasons: ['SyncFailed', 'StudentDocMissing', 'InvalidSessionName'], namePrefix: 'sync' },
       { metricName: 'Onboarding', reasons: ['DiscordChannelCreateFailed', 'DiscordMessageFailed', 'StudentDocCreateFailed', 'MeetSpaceCreateFailed', 'DropboxSetupFailed', 'GoogleDocFailed'], namePrefix: 'onboarding' },
       { metricName: 'SessionFeedback', reasons: ['RequestSendFailed', 'SummaryFailed', 'PostFailed', 'CompletionUpdateFailed'], namePrefix: 'session-feedback' },
       { metricName: 'DropboxWebhook', reasons: ['SignatureCheckFailed', 'ProcessChangesFailed', 'HomeworkNotifyFailed'], namePrefix: 'dropbox-webhook' },
