@@ -25,6 +25,8 @@ AWS CodePipeline, AWS Lambda, AWS API Gateway, AWS DynamoDB, AWS Secrets Manager
 
 The pipeline deploys to **Beta** (655383751455) first, then **Prod** (786802935034). Both accounts are in `us-east-1`.
 
+CodePipeline limits the input of a CloudFormation deploy step to 256 MB, and CDK Pipelines by default gives those steps the whole synth output, every bundled Lambda included. So a `StripAssets` step in the Assets stage copies the synth output without its `asset.*` bundles into a `Templates` artifact, and the Beta and Prod deploy steps read their templates from that; the Assets stage still uploads the bundles from the full synth output. This is the same design as MathPracsWebAppCDK's pipeline and the CDK proposal (https://github.com/aws/aws-cdk/issues/9917, https://github.com/aws/aws-cdk/pull/38954); if CDK ships it as a `templateOnlyDeployArtifact` setting, switch to that. The unit tests (`npm test`) check the deploy steps never read the full synth output; the pipeline runs them before `cdk synth` and stops before Beta if any fail.
+
 ### How To Deploy
 
 Raising a Pull Request for commits on a feature branch, getting it approved, and squashing and merging into `main` on either this repo or [MathPracs-TutoringManagement-API](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-API) automatically triggers the CodePipeline, which runs CDK synth and deploys to Beta then Prod.
