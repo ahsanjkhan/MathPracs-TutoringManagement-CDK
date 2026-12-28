@@ -60,6 +60,11 @@ import {
   DROPBOX_PARENT_FOLDER_SSM_ID,
   DROPBOX_PARENT_FOLDER_SSM_DESCRIPTION,
   DROPBOX_PARENT_FOLDER_SSM_VALUE,
+  DEFAULT_STUDENT_PHONE_NUMBERS_SSM_NAME,
+  DEFAULT_STUDENT_PHONE_NUMBERS_SSM_ID,
+  DEFAULT_STUDENT_PHONE_NUMBERS_SSM_DESCRIPTION,
+  DEFAULT_STUDENT_PHONE_NUMBERS_SSM_VALUE,
+  TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_DEFAULT_STUDENT_PHONE_NUMBERS_SSM,
   TUTORING_MANAGEMENT_API_NAME,
   TUTORING_MANAGEMENT_API_ID,
   TUTORING_MANAGEMENT_API_DESCRIPTION,
@@ -261,6 +266,12 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       description: DROPBOX_PARENT_FOLDER_SSM_DESCRIPTION
     });
 
+    const defaultStudentPhoneNumbersParam = new ssm.StringParameter(this, DEFAULT_STUDENT_PHONE_NUMBERS_SSM_ID, {
+      parameterName: DEFAULT_STUDENT_PHONE_NUMBERS_SSM_NAME,
+      stringValue: DEFAULT_STUDENT_PHONE_NUMBERS_SSM_VALUE,
+      description: DEFAULT_STUDENT_PHONE_NUMBERS_SSM_DESCRIPTION
+    });
+
     // S3 Archive Bucket for Dropbox files
     const dropboxArchiveBucket = new s3.Bucket(this, DROPBOX_ARCHIVE_BUCKET_ID, {
       bucketName: `${DROPBOX_ARCHIVE_BUCKET_NAME}-${this.account}`,
@@ -295,6 +306,7 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
     tutoringManagementLambda.addEnvironment(TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_GROQ_CREDENTIALS_SECRET, groqCredentialsSecret.secretName);
     tutoringManagementLambda.addEnvironment(TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_PARENT_DRIVE_FOLDER_ID_SSM, parentDriveFolderIdParam.parameterName);
     tutoringManagementLambda.addEnvironment(TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_DROPBOX_PARENT_FOLDER_SSM, dropboxParentFolderParam.parameterName);
+    tutoringManagementLambda.addEnvironment(TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_DEFAULT_STUDENT_PHONE_NUMBERS_SSM, defaultStudentPhoneNumbersParam.parameterName);
     tutoringManagementLambda.addEnvironment(TUTORING_MANAGEMENT_LAMBDA_ENV_VAR_KEY_DROPBOX_ARCHIVE_BUCKET, dropboxArchiveBucket.bucketName);
 
     // Grant Lambda permissions
@@ -317,6 +329,7 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
     groqCredentialsSecret.grantRead(tutoringManagementLambda);
     parentDriveFolderIdParam.grantRead(tutoringManagementLambda);
     dropboxParentFolderParam.grantRead(tutoringManagementLambda);
+    defaultStudentPhoneNumbersParam.grantRead(tutoringManagementLambda);
     dropboxArchiveBucket.grantReadWrite(tutoringManagementLambda);
     tutoringManagementLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['lambda:InvokeFunction'],
@@ -594,6 +607,12 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       value: discordCredentialsSecret.secretArn,
       description: 'ARN of Discord Credentials Secret',
       exportName: 'MathPracs-DiscordCredentials-Arn'
+    });
+
+    new cdk.CfnOutput(this, 'DefaultStudentPhoneNumbersParameterName', {
+      value: defaultStudentPhoneNumbersParam.parameterName,
+      description: 'Name of the default student phone numbers SSM Parameter',
+      exportName: 'MathPracs-DefaultStudentPhoneNumbers-Name'
     });
 
     new cdk.CfnOutput(this, 'StudentsV2TableArn', {
