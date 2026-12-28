@@ -11,7 +11,7 @@ This CDK stack creates:
 3. **AWS API Gateway** - REST API with proxy integration
 4. **AWS DynamoDB Tables** - Sessions (with a `summary-utcStart-index` index, used by the parent portal to find a student's sessions by exact title), CalendarListState, TutorsV2, TutorsMetadataV2, StudentsV2, StudentsMetadataV2, Transactions, TutorTransactions, BusinessInternalDebts, BusinessExpenses
 5. **AWS Secrets Manager** - Google, Dropbox, Discord, and Groq API credentials
-6. **AWS SSM Parameter Store** - Google Drive parent folder ID, Dropbox parent folder path
+6. **AWS SSM Parameter Store** - Google Drive parent folder ID, Dropbox parent folder path, default student phone numbers
 7. **AWS EventBridge Rules** - Triggers session sync every 3 minutes, Dropbox archive weekly
 8. **AWS S3 Bucket** - Dropbox file archive (`mathpracs-dropbox-archive-<account-id>`)
 9. **AWS CloudWatch Alarms** - One alarm per failure reason in the `MathPracs/TutoringManagement` namespace, repeated-failure alarms for invalid signatures (5+ in 15 minutes) and calendar doc attach failures (3+ in 15 minutes), a sync heartbeat alarm (no successful sync in 15 minutes), and a Lambda Errors alarm
@@ -87,7 +87,12 @@ aws ssm put-parameter --name /tutoring-api/parent-drive-folder-id \
 
 aws ssm put-parameter --name /tutoring-api/dropbox-parent-folder \
   --value "<DROPBOX_FOLDER_PATH>" --type String --overwrite
+
+aws ssm put-parameter --name /tutoring-api/default-student-phone-numbers \
+  --value "<1XXXXXXXXXX>,<1XXXXXXXXXX>" --type String --overwrite
 ```
+
+The default student phone numbers are added to every new student with session reminders on, so they get that student's texts and can see the student in the student portal. Session Reminders also reads them, to alarm when a student has no other number. They stay out of the code because the repos are public. The Tutoring Management Lambda keeps SSM values in memory, so fill these in before the first student is onboarded.
 
 #### Out-of-Code Setup (Per Account)
 
@@ -169,7 +174,7 @@ These steps are done outside of CDK/code and must be performed manually for each
 
 This stack exports resources consumed by other stacks:
 - **MathPracsPaymentRemindersCDK**: Sessions, StudentsV2, StudentsMetadataV2, TutorsV2, TutorsMetadataV2, Transactions, TutorTransactions, BusinessInternalDebts, BusinessExpenses DynamoDB Tables, Discord API Secrets
-- **MathPracsSessionRemindersCDK**: Sessions, StudentsV2, StudentsMetadataV2, TutorsV2, TutorsMetadataV2 DynamoDB Tables, Discord API Secrets
+- **MathPracsSessionRemindersCDK**: Sessions, StudentsV2, StudentsMetadataV2, TutorsV2, TutorsMetadataV2 DynamoDB Tables, Discord API Secrets, the default student phone numbers SSM Parameter
 - **MathPracsWebAppCDK**: Sessions (its `summary-utcStart-index`), StudentsV2, StudentsMetadataV2, TutorsV2, TutorsMetadataV2, Transactions DynamoDB Tables, Discord API Secrets. It only reads them, except that it updates StudentsMetadataV2's `lateCancellationsUsed` when a parent uses a courtesy cancel in the parent portal
 
 ### EventBridge Automation
