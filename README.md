@@ -168,7 +168,7 @@ These steps are done outside of CDK/code and must be performed manually for each
 ### Stack Dependencies
 
 This stack exports resources consumed by other stacks:
-- **MathPracsPaymentRemindersCDK**: Sessions, StudentsV2, StudentsMetadataV2, TutorsV2, TutorsMetadataV2, Transactions, TutorTransactions, BusinessInternalDebts DynamoDB Tables, Discord API Secrets
+- **MathPracsPaymentRemindersCDK**: Sessions, StudentsV2, StudentsMetadataV2, TutorsV2, TutorsMetadataV2, Transactions, TutorTransactions, BusinessInternalDebts, BusinessExpenses DynamoDB Tables, Discord API Secrets
 - **MathPracsSessionRemindersCDK**: Sessions, StudentsV2, StudentsMetadataV2, TutorsV2, TutorsMetadataV2 DynamoDB Tables, Discord API Secrets
 - **MathPracsWebAppCDK**: Sessions (its `summary-utcStart-index`), StudentsV2, StudentsMetadataV2, TutorsV2, TutorsMetadataV2, Transactions DynamoDB Tables, Discord API Secrets. It only reads them, except that it updates StudentsMetadataV2's `lateCancellationsUsed` when a parent uses a courtesy cancel in the parent portal
 

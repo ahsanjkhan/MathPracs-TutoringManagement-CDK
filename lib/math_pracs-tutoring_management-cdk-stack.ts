@@ -638,5 +638,11 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       description: 'ARN of BusinessInternalDebts DynamoDB Table',
       exportName: 'MathPracs-BusinessInternalDebtsTable-Arn'
     });
+
+    new cdk.CfnOutput(this, 'BusinessExpensesTableArn', {
+      value: businessExpensesTable.tableArn,
+      description: 'ARN of BusinessExpenses DynamoDB Table',
+      exportName: 'MathPracs-BusinessExpensesTable-Arn'
+    });
   }
 }
