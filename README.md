@@ -9,7 +9,7 @@ This CDK stack creates:
 1. **AWS CodePipeline** - Auto-deploys to Beta then Prod on merge into `main`
 2. **AWS Lambda Function** - FastAPI application with Mangum adapter
 3. **AWS API Gateway** - REST API with proxy integration
-4. **AWS DynamoDB Tables** - Sessions (with a `summary-utcStart-index` index, used by the parent portal to find a student's sessions by exact title), CalendarListState, TutorsV2, TutorsMetadataV2, StudentsV2, StudentsMetadataV2, Transactions, TutorTransactions, BusinessInternalDebts
+4. **AWS DynamoDB Tables** - Sessions (with a `summary-utcStart-index` index, used by the parent portal to find a student's sessions by exact title), CalendarListState, TutorsV2, TutorsMetadataV2, StudentsV2, StudentsMetadataV2, Transactions, TutorTransactions, BusinessInternalDebts, BusinessExpenses
 5. **AWS Secrets Manager** - Google, Dropbox, Discord, and Groq API credentials
 6. **AWS SSM Parameter Store** - Google Drive parent folder ID, Dropbox parent folder path
 7. **AWS EventBridge Rules** - Triggers session sync every 3 minutes, Dropbox archive weekly
