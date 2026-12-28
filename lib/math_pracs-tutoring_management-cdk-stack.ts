@@ -199,6 +199,14 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.RETAIN_ON_UPDATE_OR_DELETE,
     });
 
+    const businessExpensesTable = new dynamodb.Table(this, 'BusinessExpensesTable', {
+      tableName: 'BusinessExpenses',
+      partitionKey: { name: 'category', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'timestamp', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.RETAIN_ON_UPDATE_OR_DELETE,
+    });
+
     // Secrets for API credentials
     const googleCredentialsSecret = new secretsmanager.Secret(this, GOOGLE_CREDENTIALS_SECRET_ID, {
       secretName: GOOGLE_CREDENTIALS_SECRET_NAME,
@@ -301,6 +309,7 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
     transactionsTable.grantReadWriteData(tutoringManagementLambda);
     tutorTransactionsTable.grantReadWriteData(tutoringManagementLambda);
     businessInternalDebtsTable.grantReadWriteData(tutoringManagementLambda);
+    businessExpensesTable.grantReadWriteData(tutoringManagementLambda);
 
     googleCredentialsSecret.grantRead(tutoringManagementLambda);
     dropboxCredentialsSecret.grantRead(tutoringManagementLambda);
@@ -569,6 +578,11 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       description: 'BusinessInternalDebts DynamoDB Table Name'
     });
 
+    new cdk.CfnOutput(this, 'BusinessExpensesTableOutput', {
+      value: businessExpensesTable.tableName,
+      description: 'BusinessExpenses DynamoDB Table Name'
+    });
+
     // Cross-stack exports for MathPracsSessionRemindersCDK
     new cdk.CfnOutput(this, 'SessionsTableArn', {
       value: sessionsTable.tableArn,
@@ -623,6 +637,12 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       value: businessInternalDebtsTable.tableArn,
       description: 'ARN of BusinessInternalDebts DynamoDB Table',
       exportName: 'MathPracs-BusinessInternalDebtsTable-Arn'
+    });
+
+    new cdk.CfnOutput(this, 'BusinessExpensesTableArn', {
+      value: businessExpensesTable.tableArn,
+      description: 'ARN of BusinessExpenses DynamoDB Table',
+      exportName: 'MathPracs-BusinessExpensesTable-Arn'
     });
   }
 }
