@@ -111,7 +111,10 @@ import {
   ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN,
   ALARM_SNS_TOPIC_NAME,
   ALARM_SNS_TOPIC_ID,
-  METRICS_NAMESPACE
+  METRICS_NAMESPACE,
+  METRIC_FAILURES,
+  ALARM_FAILURES_ID,
+  ALARM_FAILURES_DESCRIPTION
 } from "../config/constants";
 
 export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
@@ -419,36 +422,22 @@ export class MathPracsTutoringManagementCdkStack extends cdk.Stack {
       deadLetterQueue: alarmNotifierDlq,
     }));
 
-    // CloudWatch Alarms — per-dimension alarms (with SNS action)
-    const alarmConfig: { metricName: string; reasons: string[]; namePrefix: string }[] = [
-      { metricName: 'Sync', reasons: ['SyncFailed', 'StudentDocMissing', 'InvalidSessionName'], namePrefix: 'sync' },
-      { metricName: 'Onboarding', reasons: ['DiscordChannelCreateFailed', 'DiscordMessageFailed', 'StudentDocCreateFailed', 'MeetSpaceCreateFailed', 'DropboxSetupFailed', 'GoogleDocFailed'], namePrefix: 'onboarding' },
-      { metricName: 'SessionFeedback', reasons: ['RequestSendFailed', 'SummaryFailed', 'PostFailed', 'CompletionUpdateFailed'], namePrefix: 'session-feedback' },
-      { metricName: 'DropboxWebhook', reasons: ['SignatureCheckFailed', 'ProcessChangesFailed', 'HomeworkNotifyFailed'], namePrefix: 'dropbox-webhook' },
-      { metricName: 'DropboxArchive', reasons: ['MonthFailed', 'DropboxDeleteFailed', 'RunFailed'], namePrefix: 'dropbox-archive' },
-      { metricName: 'DiscordCommands', reasons: ['BotNotConfigured', 'DeferredTaskInvokeFailed', 'DeferredTaskFailed', 'FollowupSendFailed', 'ProfitReportFailed', 'ArchivedFilesLookupFailed'], namePrefix: 'discord-commands' },
-    ];
-
-    for (const config of alarmConfig) {
-      for (const reason of config.reasons) {
-        const alarm = new cloudwatch.Alarm(this, `${config.metricName}-${reason}-Alarm`, {
-          alarmName: `mathpracs-tutoring-management-${config.namePrefix}-${reason}`,
-          alarmDescription: `Tutoring Management: ${config.metricName} - ${reason}`,
-          metric: new cloudwatch.Metric({
-            namespace: METRICS_NAMESPACE,
-            metricName: config.metricName,
-            dimensionsMap: { Reason: reason },
-            statistic: 'Sum',
-            period: cdk.Duration.minutes(1),
-          }),
-          threshold: 1,
-          evaluationPeriods: 1,
-          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-        });
-        alarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
-      }
-    }
+    const failuresAlarm = new cloudwatch.Alarm(this, ALARM_FAILURES_ID, {
+      alarmName: TUTORING_MANAGEMENT_LAMBDA_NAME,
+      alarmDescription: ALARM_FAILURES_DESCRIPTION,
+      metric: new cloudwatch.Metric({
+        namespace: METRICS_NAMESPACE,
+        metricName: METRIC_FAILURES,
+        dimensionsMap: { FunctionName: TUTORING_MANAGEMENT_LAMBDA_NAME },
+        statistic: 'Sum',
+        period: cdk.Duration.minutes(1),
+      }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    failuresAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
 
     // CloudWatch Alarms — repeated failures within 15 minutes (with SNS action)
     const burstAlarmConfig: { metricName: string; reason: string; threshold: number; namePrefix: string }[] = [

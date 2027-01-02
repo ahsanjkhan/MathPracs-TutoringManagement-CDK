@@ -14,7 +14,7 @@ This CDK stack creates:
 6. **AWS SSM Parameter Store** - Google Drive parent folder ID, Dropbox parent folder path, default student phone numbers
 7. **AWS EventBridge Rules** - Triggers session sync every 3 minutes, Dropbox archive weekly
 8. **AWS S3 Bucket** - Dropbox file archive (`mathpracs-dropbox-archive-<account-id>`)
-9. **AWS CloudWatch Alarms** - One alarm per failure reason in the `MathPracs/TutoringManagement` namespace, repeated-failure alarms for invalid signatures (5+ in 15 minutes) and calendar doc attach failures (3+ in 15 minutes), a sync heartbeat alarm (no successful sync in 15 minutes), and a Lambda Errors alarm
+9. **AWS CloudWatch Alarms** - One alarm, named after the Tutoring Management Lambda, that goes off when it reports any failure (not one per failure reason, because AWS charges for every alarm; the exact reason is in the Lambda's logs), repeated-failure alarms for invalid signatures (5+ in 15 minutes) and calendar doc attach failures (3+ in 15 minutes), a sync heartbeat alarm (no successful sync in 15 minutes), and a Lambda Errors alarm
 10. **AWS SNS Topic + Alarm Notifier Lambda** - Posts alarms to the Discord `#backend-api` channel (`backend_api_channel_id`), with an SQS dead-letter queue for failed deliveries
 
 ### What Are The Components
